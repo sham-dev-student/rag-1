@@ -2,6 +2,7 @@ import streamlit as st
 from google import genai
 import chromadb
 from sentence_transformers import SentenceTransformer
+from google.genai import errors
 
 # --- Page Setup ---
 st.set_page_config(page_title="My RAG Assistant", page_icon="🤖")
@@ -86,10 +87,28 @@ Context:
 
 Question: {query}
 """
-            response = client.models.generate_content(
-                model="gemini-3.5-flash",
-                contents=prompt
-            )
+            models_to_try = [
+                "gemini-3.5-flash",
+                "gemini-3.5-flash-lite",
+                "gemini-3.8-flash",
+            ]
+            response = None
+            last_error = None
+
+            for model_name in models_to_try:
+                try:
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=prompt
+                    )
+                    break
+                except errors.ServerError as e:
+                    last_error = e
+                    continue
+
+            if response is None:
+                st.error(f"All Gemini models are temporarily unavailable: {last_error}")
+                st.stop()
 
         st.subheader("Answer")
         st.write(response.text)
